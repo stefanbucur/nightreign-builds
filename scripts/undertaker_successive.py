@@ -1,7 +1,18 @@
 """Undertaker Deep of Night loadout search: successive-attack light chains, survivability first.
 
 Usage: python3 -I scripts/undertaker_successive.py [--weapon hammer|dual|twinblade|curved|fist]
+       [--archetype trance|incant|status] [--status frost|poison|bleed] [--db FILE]
        [--top N] [--vessel NAME] [--max-curses N] [--no-necklace]
+
+--db picks the relic inventory (default mfk-relicdb.json). Glass Necklace is
+locked in only when the inventory has it.
+
+Archetypes (--archetype; the default "trance" is the build described below):
+  trance  Trance + light chains + rally, as below.
+  incant  hammer + sacred seal: a self-buff incantation triggers the [Undertaker]
+          incantation-assist effect (+15% physical for 60 s). Hammer only.
+  status  starting hammer with `Starting armament inflicts <--status>` (required),
+          plus `Attack power up when facing <status>-afflicted enemy`. Hammer or dual.
 
 Build: Undertaker keeps light-attack chains going inside Trance (30% negation,
 hyperarmor), so the chain-finisher buff and Glass Necklace's
@@ -38,6 +49,29 @@ MIND_SWAP = "[Undertaker] Improved Mind and Faith, Reduced Strength"
 CHAIN = "[Undertaker] Attack power increased by landing the final blow of a chain attack"
 ART_BUFF = "[Undertaker] Activating Ultimate Art increases attack power"
 HEX_TRANCE = "[Undertaker] Executing Art readies Character Skill"
+INCANT_ASSIST = "[Undertaker] Physical attacks boosted while assist effect from incantation is active for self"
+
+ARCHETYPES = ("trance", "incant", "status")
+# Status archetype, per inflicted status. All numbers are guesses unless noted.
+#   own:    the status's own value as % of total damage while the starting hammer
+#           applies it (proc damage, damage-taken debuffs). Unverified.
+#   uptime: share of fight time the target is afflicted.
+#   facing: the matching `Attack power up when facing ...` family, if any.
+# `Starting armament inflicts X` costs 15% damage on the starting weapon and adds
+# 35 (frost, poison) or 25 (blood loss) buildup (eldenring.wiki.gg Nightreign:Effects).
+STATUSES = {
+    # ER frostbite: 10% max HP burst and +20% damage taken for 30 s. Nightreign values unverified.
+    "frost": dict(text="Starting armament inflicts frost", own=10, uptime=0.4,
+                  facing="Attack power up when facing frostbite-afflicted enemy"),
+    # Poison: slow DoT that lasts long, so the afflicted window is wide.
+    "poison": dict(text="Starting armament inflicts poison", own=4, uptime=0.6,
+                   facing="Attack power up when facing poison-afflicted enemy"),
+    # Blood loss: burst of max-HP damage per proc. No `facing` family exists for it.
+    "bleed": dict(text="Starting armament inflicts blood loss", own=10, uptime=0, facing=None),
+}
+# `Attack power up when facing X-afflicted enemy` base / +1 / +2 = 10 / 16 / 20%
+# (eldenring.wiki.gg Nightreign:Effects).
+FACING_SIZES = (10, 16, 20)
 
 # Per weapon: the weapon-class scope's coverage, plus class-specific families.
 # Coverage = share of total damage dealt with that class across runs (guesses).
@@ -55,7 +89,7 @@ WEAPONS = {
 }
 
 
-def configure(weapon):
+def configure(weapon, archetype="trance", status="frost"):
     w = WEAPONS[weapon]
     blade = w["dex_swap"] is not None
     drop = w.get("drop", blade)  # main weapon needs a drop; the starting hammer covers the early run
@@ -214,6 +248,31 @@ def configure(weapon):
     # Dex swap costs Vigor -5 (~-4% max HP = -1.6) and Faith -13 (~-4% damage on a
     # Faith A kit = -1.6; more on Marika's Hammer). Guesses.
     STAT_COST = -3.2
+    if archetype == "incant":
+        # +15% physical for 60 s after a self-buff incantation (eldenring.wiki.gg
+        # Nightreign:Undertaker). Needs a seal and a buff incantation to drop
+        # (availability ~0.6) and recasts mid-fight (uptime ~0.75). Guesses. Copies
+        # assumed not to stack (unverified).
+        damage[INCANT_ASSIST] = rc.pct([15 * 0.6 * 0.75])
+        damage["Faith"] = [0, 1.5, 2.5, 3.5]  # incantation buffs scale with Faith (guess)
+        damage[MIND_SWAP] = [-3]  # Mind +9 / Faith +12 pay for casting, Str -15 still hurts the hammer
+        utility["Mind"] = [0, 0.5, 0.8, 1]  # FP for buff casts (guess)
+        # Increases spell duration by 100% (eldenring.wiki.gg Nightreign:Effects):
+        # the buff covers more of each fight. Hand-weighted.
+        utility["Extended Spell Duration"] = [3]
+        rc.DORMANT_OK["Sacred Seals"] = 0  # on-build: the seal is the casting tool
+    elif archetype == "status":
+        s = STATUSES[status]
+        share = 0.4 if weapon == "dual" else 0.6  # starting hammer's share of damage (guess)
+        damage[s["text"]] = rc.pct([s["own"] * share / 0.6 - 15 * share])
+        if s["facing"]:
+            up = s["uptime"] * share / 0.6
+            damage[s["facing"]] = rc.pct([v * up for v in FACING_SIZES])
+        damage["Status Ailment Gauges Slowly Increase Attack Power"] = rc.pct([3])  # guess
+        if status == "poison":
+            damage["Poison & Rot in Vicinity Increases Attack Power"] = rc.pct([3])  # guess
+    rc.WEIGHTS = {fam: v for fams in rc.CATEGORIES.values() for fam, v in fams.items()}
+    rc.CATEGORY = {fam: cat for cat, fams in rc.CATEGORIES.items() for fam in fams}
 
 
 STAT_COST = 0.0
@@ -313,8 +372,17 @@ def main():
     ap.add_argument("--keep", type=int, default=1500)
     ap.add_argument("--max-curses", type=int, default=99, help="cap on total curses per loadout")
     ap.add_argument("--no-necklace", action="store_true", help="don't lock Glass Necklace in")
+    ap.add_argument("--archetype", choices=ARCHETYPES, default="trance")
+    ap.add_argument("--status", choices=STATUSES, default="frost", help="inflicted status (status archetype)")
+    ap.add_argument("--db", type=Path, help="relic inventory (default: mfk-relicdb.json)")
     args = ap.parse_args()
-    configure(args.weapon)
+    if args.archetype == "incant" and args.weapon != "hammer":
+        ap.error("--archetype incant needs --weapon hammer (the seal takes the off-hand)")
+    if args.archetype == "status" and args.weapon not in ("hammer", "dual"):
+        ap.error("--archetype status needs --weapon hammer or dual (the status rides on the starting hammer)")
+    if args.db:
+        rc.DB = args.db.resolve()
+    configure(args.weapon, args.archetype, args.status)
     rc.VESSELS.clear()
     rc.VESSELS.update(VESSELS)
     global REQUIRE_BONUS
@@ -325,13 +393,18 @@ def main():
         REQUIRES.append(lambda rs, p=w["plural"]: any(p in r.dormant for r in rs))
     if w.get("require_dex"):
         REQUIRES.append(lambda rs: any(DEX_SWAP in r.cats for r in rs))
+    if args.archetype == "status":
+        # The whole archetype rides on the starting hammer carrying the status.
+        REQUIRES.append(lambda rs, t=STATUSES[args.status]["text"]: any(t in r.cats for r in rs))
     REQUIRE_BONUS = 100.0 if REQUIRES else 0.0
     relics = rc.load()  # relic solo scores include the bonus, so qualifying relics rank first
     bonus, REQUIRE_BONUS = REQUIRE_BONUS, 0.0
     true_solo = {r.id: rc.score([r]) for r in relics}  # for display
     search_solo = {r.id: r.solo for r in relics}
     REQUIRE_BONUS = bonus
-    lock = not args.no_necklace
+    lock = not args.no_necklace and any(r.id == NECKLACE and r.name == "Glass Necklace" for r in relics)
+    if not args.no_necklace and not lock:
+        print("Glass Necklace not in this inventory: searching without the lock, on every vessel.\n")
     summary = []
     for name, (normal, deep) in VESSELS.items():
         if args.vessel and args.vessel != name:
@@ -354,7 +427,9 @@ def main():
         REQUIRE_BONUS = bonus
         for r in relics:
             r.solo = search_solo[r.id]
-    print(f"=== summary ({args.weapon})")
+    label = args.weapon if args.archetype == "trance" else f"{args.archetype} {args.weapon}"
+    label += f", {args.status}" if args.archetype == "status" else ""
+    print(f"=== summary ({label})")
     for s, name, parts in sorted(summary, key=lambda t: -t[0]):
         print(f"  {s:6.1f}  {name:32}  {rc.format_parts(parts)}")
 

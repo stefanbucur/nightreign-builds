@@ -122,7 +122,7 @@ On Glass Necklace, "Successive Attacks Boost Attack Power" is +5%, stacking to +
 |---|---|
 | 1.03 (2025-12-03) | DLC launch: Undertaker added |
 | 1.03.1 (2025-12-17) | Loathsome Hex could reach unintended locations (fixed) |
-| 1.03.2 (2026-01-15) | Hammer attacks: adjusted movement distance vs stationary targets. **Buffed** the [Undertaker] chain-finisher and incantation-assist effects. **Nerfed** Successive Attacks Boost Attack Power (Glass Necklace). Fixed DLC costumes/unique relics disappearing. |
+| 1.03.2 (2026-01-15) | Hammer attacks: adjusted movement distance vs stationary targets. **Buffed** the [Undertaker] chain-finisher and incantation-assist effects. **Nerfed** Successive Attacks Boost Attack Power (Glass Necklace). Fixed DLC costumes/unique relics disappearing. Incantation-assist went from +15% to +20% per wiki.gg's Effects page and a solo Depth 5 video **(unverified)**. No source publishes the post-nerf Successive Attacks numbers (checked 2026-11-27). |
 
 - Consensus: strong. S tier for random matchmaking (nightreignwiki.com 2026); S or A in Steam Deep of Night posts.
 - Guides agree hammers are mandatory and Marika's Hammer is the top pick (Lootbar, Mar–Apr 2026). No Reddit thread was found to confirm.
@@ -137,3 +137,8 @@ On Glass Necklace, "Successive Attacks Boost Attack Power" is +5%, stacking to +
 - https://www.lootbar.com/blog/en/strongest-undertaker-builds-in-elden-ring-nightreign.html
 - https://steamcommunity.com/app/2622380/discussions/0/603043591290473383/
 - https://nightreignwiki.com/characters/tier-list/
+- https://mobalytics.gg/elden-ring-nightreign/guides/deep-of-night (Deep of Night scales only enemy HP and damage)
+- https://fextralife.com/elden-ring-nightreign-undertaker-guide/ (Hex→Trance deep relic rated top)
+- https://timesaver.gg/blog/elden-ring-nightreign-undertaker-guide (solo mutes Confluence; patch 1.03.5)
+- https://finalweapon.net/2026/01/15/elden-ring-nightreign-update-1-03-patch-notes/ (1.03.2 relic buffs/nerfs, no numbers)
+- https://www.youtube.com/watch?v=MlYH7o2DP_U (solo Depth 5 Faith Undertaker; incantation-assist 15% → 20%)
